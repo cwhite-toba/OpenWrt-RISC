@@ -4,6 +4,11 @@ The base target (`target/linux/spacemit`) produces a minimal OpenWrt. This adds 
 router/firewall/VPN/DNS feature set via a package profile:
 [`config/rv2-router.config`](../config/rv2-router.config).
 
+> **Orange Pi R2S note:** `config/rv2-router.config` selects RV2 onboard Wi-Fi packages
+> (`kmod-brcmfmac`, `wpad-mbedtls`, `iw`, `relayd`). On the wired-only **Orange Pi R2S**, drop
+> those Wi-Fi lines and select `CONFIG_TARGET_spacemit_generic_DEVICE_xunlong_orangepi-r2s=y`
+> (which automatically pulls in `kmod-r8169` and `r8169-firmware` for the two 2.5GbE ports).
+
 ## Build
 
 ```sh

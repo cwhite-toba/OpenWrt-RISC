@@ -1,4 +1,43 @@
-# STATUS — OpenWrt on Orange Pi RV2 (newest at top)
+# STATUS — OpenWrt on Orange Pi R2S & RV2 (newest at top)
+
+## 2026-12-29 — Orange Pi R2S full 4-port + USB3 eMMC images built cleanly (BUILD-ONLY, pending hardware boot test)
+First complete end-to-end OpenWrt `main` (Linux `6.18.71`, RISC-V `gcc-15.3.0` + `musl`) build of
+both **Orange Pi R2S** (`xunlong_orangepi-r2s`) and **Orange Pi RV2** (`xunlong_orangepi-rv2`) on
+branch `feature/orange-pi-r2s` with zero RV2 regression:
+- **Linux `6.18.71` DTS patch fixes:** refreshed `0001` for stock `6.18.71` (`stdout-path` +
+  `gmac*_clk_ref_cfg`) and updated `0007` to patch stock `6.18.71`'s existing 90-line
+  `k1-orangepi-r2s.dts` in place (adding I²C2 ONIE EEPROM MACs, I²C8 P1 PMIC + regulators, CPU
+  supplies, `motorcomm,auto-sleep-disabled`, PCIe1/2 + PHYs, combo PHY, and USB3 VBUS).
+- **Mainline K1 PCIe + PHY backports (`0008`, `0009`):** backported upstream `torvalds/linux`
+  `drivers/phy/spacemit/{phy-k1-pcie.c,phy-k1-usb2.c}` (`spacemit,k1-pcie-phy`,
+  `spacemit,k1-combo-phy`, `spacemit,k1-usb2-phy`) and
+  `drivers/pci/controller/dwc/pcie-spacemit-k1.c` (`spacemit,k1-pcie` + PCI IDs, PERST# RC fix,
+  post-link-up speed-change fix) onto `6.18.71`. All driver objects compile cleanly into `Image`.
+- **Target config & packages:** added `FEATURES += pcie` in `target/linux/spacemit/Makefile`;
+  enabled `CONFIG_EEPROM_AT24=y`, `CONFIG_NVMEM_LAYOUT_ONIE_TLV=y` (prevents `k1_emac`
+  `-EPROBE_DEFER` on ONIE `nvmem-cells`), `CONFIG_PCI=y`, `CONFIG_PCI_MSI=y`,
+  `CONFIG_PCIEPORTBUS=y`, `CONFIG_PCIE_DW_HOST=y`, `CONFIG_PCIE_SPACEMIT_K1=y`,
+  `CONFIG_PCI_PWRCTRL_SLOT=y`, `CONFIG_PHY_SPACEMIT_K1_PCIE=y`, `CONFIG_PHY_SPACEMIT_K1_USB2=y`,
+  `CONFIG_USB_DWC3{,_HOST,_GENERIC_PLAT}=y`, `CONFIG_USB_XHCI_PLATFORM=y`, plus GCC 15 defaults
+  (`CONFIG_RISCV_ISA_ZABHA=y`, `CONFIG_RISCV_PROBE_VECTOR_UNALIGNED_ACCESS=y`). Selected
+  `kmod-r8169` (pulls `r8169-firmware` including `rtl8125b-2.fw`) on `xunlong_orangepi-r2s`.
+- **Boot & storage strategy resolved from live R2S hardware:** `/proc/mtd` is empty (no SPI-NOR);
+  U-Boot/OpenSBI live on onboard eMMC (`mmcblk2boot0` + `mmcblk2` sectors 1280/2048) with
+  `mmcblk2p1` starting at sector 32768 (16 MiB) booting via `extlinux/extlinux.conf`. Added
+  R2S-specific `gen_spacemit_emmc_img.sh` (p1 @ sector 32768 / 16 MiB, disk ID `0x5452574f`),
+  `extlinux-r2s.conf`, and `boot-r2s.scr.txt`; updated `image/Makefile` to OpenWrt `main`'s
+  `libdeflate-gzip`.
+- **Board isolation:** guarded `99-rv2-lan`, `99-rv2-wifi-sta`, and `99-rv2-zz-bridge` by
+  `[ "$(board_name)" = "xunlong,orangepi-rv2" ] || exit 0`; added provisional 4-port all-LAN
+  `02_network` entry (`eth0 eth1 eth2 eth3`) for `xunlong,orangepi-r2s`.
+- **Verified build artifacts (`bin/targets/spacemit/generic/`):**
+  - `openwrt-spacemit-generic-xunlong_orangepi-r2s-squashfs-emmc.img.gz` (9.8 MiB)
+  - `openwrt-spacemit-generic-xunlong_orangepi-r2s-ext4-emmc.img.gz` (11 MiB)
+  - `openwrt-spacemit-generic-xunlong_orangepi-rv2-squashfs-sdcard.img.gz` (9.8 MiB, no regression)
+  - `openwrt-spacemit-generic-xunlong_orangepi-rv2-ext4-sdcard.img.gz` (11 MiB, no regression)
+- **Still open:** on-board flash & serial boot validation on R2S (preserving eMMC sectors
+  1280–8191 for `fw_dynamic.itb` + `u-boot.itb`), physical port-to-interface mapping (`eth0`–`eth3`),
+  and WAN/LAN role assignment. Full details: `docs/orangepi-r2s-port-plan.md`.
 
 ## 2026-07-10 — Bridge stabilized: relayd expiry + brcmfmac ARP-offload/promisc fix — 0% loss soak
 Two hardware-soak fixes take the relayd wireless bridge from bursty to **0% packet loss**:

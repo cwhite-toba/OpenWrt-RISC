@@ -1,10 +1,11 @@
 # Contributing to OpenWrt-RISC
 
-Thanks for your interest. This repo adds an **OpenWrt target for the Orange Pi
-RV2** (SpacemiT K1 / Ky X1, RISC-V `rv64gc`) — `target/linux/spacemit` on top of
-OpenWrt `main`. It's a hobbyist hardware port, and the most useful contribution
-is usually **testing on a real board and reporting what happened**. Please read
-this before opening an issue or PR.
+Thanks for your interest. This repo adds an **OpenWrt target for SpacemiT K1
+(Ky X1, RISC-V `rv64gc`) boards** — currently focused on the **Orange Pi R2S**
+(on branch `feature/orange-pi-r2s`) while preserving **Orange Pi RV2** support —
+via `target/linux/spacemit` on top of OpenWrt `main`. It's a hardware bring-up
+port, and the most useful contribution is usually **testing on a real board and
+reporting what happened**. Please read this before opening an issue or PR.
 
 ## Ground rules
 
@@ -33,9 +34,11 @@ In short:
   (`config/rv2-router.config`) — see the README and
   [`docs/router-build.md`](docs/router-build.md).
 
-Relevant docs: [`docs/openwrt-sd-mmc-fix.md`](docs/openwrt-sd-mmc-fix.md) (the
-load-bearing microSD pad-clock fix), [`docs/router-build.md`](docs/router-build.md),
-and [`docs/gate1-kernel-research.md`](docs/gate1-kernel-research.md).
+Relevant docs: [`docs/orangepi-r2s-port-plan.md`](docs/orangepi-r2s-port-plan.md)
+(Orange Pi R2S bring-up, kernel config audit, and eMMC boot strategy),
+[`docs/openwrt-sd-mmc-fix.md`](docs/openwrt-sd-mmc-fix.md) (RV2 microSD pad-clock
+fix), [`docs/router-build.md`](docs/router-build.md), and
+[`docs/gate1-kernel-research.md`](docs/gate1-kernel-research.md).
 
 ## Coding conventions
 

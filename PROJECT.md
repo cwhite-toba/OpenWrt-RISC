@@ -1,4 +1,15 @@
-# OpenWrt on Orange Pi RV2 (SpacemiT K1 / Ky X1) — RISC-V
+# OpenWrt on Orange Pi R2S & RV2 (SpacemiT K1 / Ky X1) — RISC-V
+
+> **Fork focus (`cwhite-toba/OpenWrt-RISC`, branch `feature/orange-pi-r2s`):**
+> This fork extends `dgshue/OpenWrt-RISC`'s SpacemiT K1 OpenWrt target to support the
+> **Orange Pi R2S** (2× 1GbE native EMAC + 2× 2.5GbE PCIe RTL8125B, 8 GB onboard eMMC, USB 3.0)
+> while keeping existing Orange Pi RV2 support intact. See
+> [`docs/orangepi-r2s-port-plan.md`](docs/orangepi-r2s-port-plan.md) for the R2S architecture,
+> driver audit, and eMMC boot strategy.
+
+---
+
+## Upstream RV2 project background
 
 Porting / building a proper, reproducible **OpenWrt** (Linux) image for the **Orange Pi RV2**
 (SpacemiT K1 = "Ky X1", RISC-V rv64gc, 8-core, dual GbE). Sibling to — but fully separate

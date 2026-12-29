@@ -1,88 +1,102 @@
-# OpenWrt for the Orange Pi RV2 (SpacemiT K1 / Ky X1, RISC-V)
+# OpenWrt for the Orange Pi R2S (SpacemiT K1 / Ky X1, RISC-V)
 
-A **from-source, mainline-kernel** OpenWrt target for the **Orange Pi RV2** — the
-SpacemiT **K1** ("Ky X1") SoC: 8-core RISC-V `rv64gc`, dual Gigabit Ethernet, microSD boot.
+A **from-source, mainline-kernel** OpenWrt target for the **Orange Pi R2S** (forked from
+[`dgshue/OpenWrt-RISC`](https://github.com/dgshue/OpenWrt-RISC), which pioneered the SpacemiT K1
+OpenWrt target for the Orange Pi RV2). Both the **Orange Pi R2S** and **Orange Pi RV2** are
+supported under `target/linux/spacemit` without breaking RV2 support.
 
-Upstream OpenWrt has **no K1 target**. This repo adds one (`target/linux/spacemit`) on top of
-OpenWrt `main`'s Linux **6.18**, carrying a small set of device-tree and driver backports so the
-board boots a clean, reproducible image we build ourselves — not a vendor blob.
+Upstream OpenWrt has **no SpacemiT K1 target**. This repo provides `target/linux/spacemit` on top
+of OpenWrt `main`'s Linux **6.18.71**, carrying mainline backports for the K1 board device trees,
+PCIe host controller, PCIe/combo/USB2 PHYs, and SDHCI/RTC fixes so the R2S builds a clean,
+reproducible image from source — not a vendor blob.
 
-> **Status: boots to a full OpenWrt userspace on real hardware.** Kernel 6.18.37, dual-GbE via
-> `k1_emac`, microSD rootfs (F2FS overlay), `procd`, and the **LuCI** web UI all come up. See
-> [STATUS.md](STATUS.md) for the running worklog.
+> **Status:**
+> - **Orange Pi R2S (`xunlong_orangepi-r2s`):** full kernel (`6.18.71`), DTB, and 4-port eMMC
+>   images (`kmod-r8169` + K1 PCIe/PHY/EEPROM/DWC3 backports) **build cleanly from source** —
+>   **pending on-board flash & boot validation**. See
+>   [docs/orangepi-r2s-port-plan.md](docs/orangepi-r2s-port-plan.md) and [STATUS.md](STATUS.md).
+> - **Orange Pi RV2 (`xunlong_orangepi-rv2`):** preserved intact (previously hardware-validated on
+>   RV2 with dual-GbE, microSD rootfs, AP6256 Wi-Fi, and LuCI).
 
 ---
 
-## Hardware
+## Hardware (Orange Pi R2S)
 
 | | |
 |---|---|
-| Board | Orange Pi RV2 |
+| Board | Orange Pi R2S (2 GB / 4 GB / 8 GB LPDDR4X) |
 | SoC | SpacemiT K1 (a.k.a. Ky "X1"), 8× RISC-V `rv64imafdcv`, `rv64gc` userland |
-| RAM | 8 GB LPDDR4X |
-| Ethernet | 2× GbE — SpacemiT EMAC IP (`k1_emac`), Motorcomm RGMII PHY (no HW offload) |
-| Storage | microSD (root); eMMC pads; SPI-NOR holds U-Boot/OpenSBI |
-| Console | Serial **UART0**, `ttyS0` @ **115200** (COM9 on the dev host) |
-| Bootloader | Vendor U-Boot 2022.10ky + OpenSBI, **in SPI-NOR** — flashing the SD does not touch it |
-
-The bootloader living in SPI-NOR is important: our SD image provides only a FAT boot partition
-(`boot.scr` + `Image` + `dtb`) and the rootfs. U-Boot loads `boot.scr` from the SD and `booti`s the
-kernel — mirroring the vendor flow.
+| Ethernet (1GbE) | 2× 1000BASE-T — native SpacemiT K1 EMAC (`k1_emac`) + Motorcomm YT8531 PHY (`0x4f51e91b`), factory MACs via I²C2 ONIE EEPROM |
+| Ethernet (2.5GbE) | 2× 2.5GBASE-T — Realtek RTL8125B over PCIe Gen2 x1 (`pcie-spacemit-k1` + `r8169` + `r8169-firmware`) |
+| Storage | Onboard 8 GB (7.28 GiB) eMMC (`d4281000`, `mmcblk2`); **no SPI-NOR flash**; 10-pin TF transfer mezzanine only (no edge microSD slot) |
+| USB | 1× USB 3.0 host (`spacemit,k1-dwc3` + K1 USB2/combo PHYs, VBUS on GPIO 126); 1× USB 2.0 (DFU/Fastboot flashing) |
+| Wi-Fi | None onboard (RV2 AP6256 SDIO/Wi-Fi configs are isolated to RV2 via `board_name`) |
+| Console | Serial **UART0**, `ttyS0` @ **115200 8N1** (3-pin 3.3 V TTL header) |
+| Bootloader | U-Boot + OpenSBI on **onboard eMMC** (`mmcblk2boot0` holds `bootinfo_emmc.bin` + `FSBL.bin`; `mmcblk2` sectors 1280/2048 hold `fw_dynamic.itb` + `u-boot.itb`); boots via `/extlinux/extlinux.conf` |
 
 ---
 
-## What works / what doesn't
+## What's enabled / what still needs hardware validation
 
-**Working:** SMP boot (8 cores), clock/reset (CCU), pinctrl, GPIO, I²C, SpacemiT P1 PMIC +
-regulators + RTC, **microSD** (high-speed), **dual Gigabit Ethernet**, **onboard Wi-Fi** (AP6256 /
-BCM43456 SDIO, STA mode validated), 8250 serial console, squashfs root + F2FS overlay, `procd`,
-LuCI web UI.
+**Built in for Orange Pi R2S (build-verified on Linux 6.18.71):**
+- SMP (8 harts), CCU clocks, reset controller, pinctrl, GPIO, PDMA, 8250 UART0 serial console
+- SpacemiT P1 PMIC (`i2c8`), regulators, and RTC
+- Onboard 8-bit HS400 eMMC (`sdhci-of-k1`)
+- Dual native 1GbE (`k1_emac` + Motorcomm YT8531 PHY) + I²C2 AT24 EEPROM / ONIE TLV factory MACs
+- Dual PCIe Gen2 x1 root complexes (`pcie-spacemit-k1` + `phy-k1-pcie`) + dual Realtek RTL8125B 2.5GbE (`kmod-r8169` + `r8169-firmware`)
+- USB 3.0 host (`dwc3-generic-plat` + `phy-k1-usb2` + `phy-k1-pcie` combo PHY + `xhci-plat-hcd`)
+- 2-partition MBR eMMC image starting at **16 MiB (sector 32768)** with `extlinux/extlinux.conf` (plus `boot.scr` fallback)
 
-**Not yet / caveats:**
-- **microSD runs in high-speed (3.3 V) mode only**, not UHS — see [patch 0003](#patches) and the
-  [MMC fix writeup](docs/openwrt-sd-mmc-fix.md). UHS needs two more driver commits backported.
-- USB / PCIe device-tree nodes are present (from the board backport) but not exercised/validated here.
-- **Wi-Fi is validated in STA (client) mode** — see [patches 0004–0006](#patches) and the
-  [AP6256 bring-up writeup](docs/wifi-ap6256.md). `brcmfmac` has **no 4-address (WDS) mode**, so the
-  radio can't be a transparent L2 bridge port; L2-bridging a wireless uplink needs `relayd`.
-  **Wireless-bridge mode is implemented and hardware-validated** via `relayd` — both GbE ports are
-  bridged and wired clients lease from the upstream router over the WiFi uplink; see
-  [Wireless bridge (relayd)](docs/wifi-ap6256.md#wireless-bridge-relayd).
-- `reboot` behaviour on this board is quirky (OpenSBI SRST is a no-op on the vendor firmware) — a
-  power cycle is the reliable reset.
+**Pending hardware validation on the R2S:**
+- Serial boot, rootfs mount, and `extlinux.conf` handoff from the board's existing U-Boot
+- Physical chassis port-to-interface mapping (`eth0`–`eth3`) — provisional `02_network` puts all four ports in `br-lan` (`192.168.1.1`) so any port is reachable on first boot; WAN/LAN roles will be finalized once physical port order is mapped on hardware
+- PCIe link training (Gen2 x1) and throughput/stability on both RTL8125B 2.5GbE ports
+- ONIE EEPROM MAC address assignment on `eth0`/`eth1`
+- USB 3.0 host enumeration and cold/warm reboot behavior
 
 ---
 
 ## Build from source
 
-OpenWrt **must not be built as root.** Use a normal user on a Debian/Ubuntu-like host.
+OpenWrt **must not be built as root.** Use a normal user on a Debian/Ubuntu host (WSL2 Debian
+works well).
 
 ```sh
 # 1. Build deps (Debian/Ubuntu)
 sudo apt install build-essential clang flex bison g++ gawk gettext git \
-  libncurses-dev libssl-dev python3 rsync unzip zlib1g-dev file wget swig time
+  libncurses-dev libssl-dev python3 rsync unzip zlib1g-dev file wget swig time \
+  device-tree-compiler cpio mtools dosfstools u-boot-tools
 
-# 2. OpenWrt main (pins Linux 6.18)
-git clone https://git.openwrt.org/openwrt/openwrt.git
+# 2. OpenWrt main (pins Linux 6.18.71)
+git clone https://github.com/openwrt/openwrt.git
 cd openwrt
 
-# 3. Drop in this target
-git clone https://github.com/dgshue/OpenWrt-RISC.git /tmp/rv2
-cp -a /tmp/rv2/target/linux/spacemit target/linux/
+# 3. Drop in this target (from branch feature/orange-pi-r2s)
+git clone -b feature/orange-pi-r2s https://github.com/cwhite-toba/OpenWrt-RISC.git /tmp/r2s
+cp -a /tmp/r2s/target/linux/spacemit target/linux/
 
 # 4. Feeds
 ./scripts/feeds update -a
 ./scripts/feeds install -a
 
-# 5. Select the target + build
-make defconfig          # auto-selects spacemit / generic / xunlong_orangepi-rv2
+# 5. Select Orange Pi R2S + build
+cat << 'EOF' > .config
+CONFIG_TARGET_spacemit=y
+CONFIG_TARGET_spacemit_generic=y
+CONFIG_TARGET_spacemit_generic_DEVICE_xunlong_orangepi-r2s=y
+EOF
+make defconfig
 make -j"$(nproc)"
 ```
 
 Output lands in `bin/targets/spacemit/generic/`:
 
-- `openwrt-spacemit-generic-xunlong_orangepi-rv2-squashfs-sdcard.img.gz` (recommended)
-- `openwrt-spacemit-generic-xunlong_orangepi-rv2-ext4-sdcard.img.gz`
+- `openwrt-spacemit-generic-xunlong_orangepi-r2s-squashfs-emmc.img.gz` (recommended)
+- `openwrt-spacemit-generic-xunlong_orangepi-r2s-ext4-emmc.img.gz`
+
+To also build the Orange Pi RV2 SD-card image (`xunlong_orangepi-rv2`), select
+`CONFIG_TARGET_spacemit_generic_DEVICE_xunlong_orangepi-rv2=y` (or enable
+`CONFIG_TARGET_MULTI_PROFILE=y` with both devices selected).
 
 ### Adding the LuCI web UI (optional)
 
@@ -94,43 +108,37 @@ echo 'CONFIG_PACKAGE_luci-theme-openwrt-2020=y'  >> .config
 make defconfig && make -j"$(nproc)"
 ```
 
-### Full router build (VPN, adblock/DNS, IPv6, SMB, …) (optional)
-
-For a complete router/firewall image — WireGuard + OpenVPN, `dnsmasq-full` + adblock +
-`https-dns-proxy`, full IPv6, SQM, DDNS, ACME, monitoring, SMB, and diagnostics — append the package
-profile and rebuild:
-
-```sh
-cat /tmp/rv2/config/rv2-router.config >> .config   # from this repo
-./scripts/feeds install -a
-make defconfig && make -j"$(nproc)"
-```
-
-This profile also selects the **onboard Wi-Fi** packages (`kmod-brcmfmac`, `BRCMFMAC_SDIO`,
-`wpad-mbedtls`, `iw`); the AP6256 firmware, CLM blob and board NVRAM ship in the target base-files.
-See **[docs/wifi-ap6256.md](docs/wifi-ap6256.md)** for the bring-up story.
-
-See **[docs/router-build.md](docs/router-build.md)** for the full package list, the
-**VPN-is-an-interface-protocol** gotcha (LuCI has no standalone VPN app pages anymore), and the
-**force-DNS / sinkhole recipe** that closes the "my DNS filter misses half the queries" gap.
+For an optional full-router package set (VPN, adblock/DNS, IPv6, SQM, SMB, diagnostics), see
+**[docs/router-build.md](docs/router-build.md)** (note that `config/rv2-router.config` includes
+RV2 AP6256 Wi-Fi / `relayd` packages that should be omitted on the wired-only R2S).
 
 ---
 
-## Flash & first boot
+## Flashing notes (Orange Pi R2S eMMC — read before flashing!)
 
-1. Decompress and write the `.img.gz` to a **quality** microSD (balenaEtcher reads the gz directly
-   and verifies). SD-card quality matters on this board — cheap/worn cards fail to init.
-2. Insert the card, connect serial (`115200 8N1`), power on. Watch for
-   `Starting kernel …` → `Please press Enter to activate this console.`
-3. Networking default (see caveat below): LAN comes up and the board is reachable; open
-   `http://<board-ip>/` for LuCI. No root password is set initially (set one in
-   *System → Administration* or via `passwd` on the console before enabling SSH).
+> ⚠️ **Critical difference from Orange Pi RV2:** The R2S has **no SPI-NOR flash**. Its bootloader
+> lives on onboard eMMC:
+> - `mmcblk2boot0`: `bootinfo_emmc.bin` (sector 0) + `FSBL.bin` (sector 1)
+> - `mmcblk2` unpartitioned gap (sectors 1–32767): `fw_dynamic.itb` (sector 1280) + `u-boot.itb` (sector 2048)
 
-> ⚠️ **Local LAN default:** [`base-files/etc/uci-defaults/99-rv2-lan`](target/linux/spacemit/base-files/etc/uci-defaults/99-rv2-lan)
-> sets a **static `192.168.1.250`**, points gateway/DNS at `192.168.1.1`, and **disables the LAN
-> DHCP server** (so the board is a well-behaved host on an existing network rather than a router at
-> `.1`). This is tailored to the author's LAN — **edit or delete that file** to restore OpenWrt's
-> standard `192.168.1.1` + DHCP behaviour before building your own image.
+The R2S `*-emmc.img.gz` places Partition 1 (FAT32 boot with `/extlinux/extlinux.conf`, `/boot.scr`,
+`/Image`, `/dtb/spacemit/k1-orangepi-r2s.dtb`) starting at **16 MiB (sector 32768)** and Partition 2
+(rootfs, `PARTUUID=5452574f-02`) immediately after — matching the live board's eMMC layout so
+partitions never collide with U-Boot.
+
+**Bootloader preservation:** The generated image contains zeros in sectors 1–32767 (it does not
+redistribute vendor bootloader binaries). When writing to `mmcblk2`, **do not overwrite sectors
+1280–8191 with zeros** — either:
+1. Back up and restore sectors 1–32767 (`fw_dynamic.itb` + `u-boot.itb`) alongside writing the
+   MBR (sector 0) and partitions starting at sector 32768, **or**
+2. Write the partitions individually after updating the MBR partition table.
+
+**Recovery:** Hold the board's `BOOT` button while powering on with the white USB 2.0 port
+connected to a host PC to enter SpacemiT USB DFU / Fastboot mode.
+
+> **RV2-only uci-defaults:** `base-files/etc/uci-defaults/99-rv2-*` (author-specific static LAN
+> `192.168.1.250`, AP6256 STA Wi-Fi template, and `relayd` wireless bridge) are guarded by
+> `[ "$(board_name)" = "xunlong,orangepi-rv2" ]` and do **not** run on the Orange Pi R2S.
 
 ---
 
@@ -138,86 +146,55 @@ See **[docs/router-build.md](docs/router-build.md)** for the full package list, 
 
 ```
 target/linux/spacemit/
-├── Makefile                     # BOARD=spacemit, ARCH=riscv64, KERNEL_PATCHVER=6.18
-├── config-6.18                  # K1 driver stack built-in (CCU clk, EMAC, sdhci, pinctrl, PMIC…)
-├── generic/target.mk            # the 'generic' subtarget
-├── image/                       # SD image recipe (MBR: FAT boot p1 + rootfs p2, boot.scr)
-├── base-files/                  # 02_network (eth0=LAN/eth1=WAN), inittab, uci-defaults,
-│                                #   brcm/ Wi-Fi firmware+NVRAM (see patch 0004)
+├── Makefile                     # BOARD=spacemit, ARCH=riscv64, KERNEL_PATCHVER=6.18, FEATURES+=pcie
+├── config-6.18                  # K1 SoC stack + EEPROM/ONIE + PCIe + K1 PHYs + DWC3/XHCI built-in
+├── generic/target.mk            # 'generic' subtarget
+├── image/                       # R2S 16 MiB eMMC recipe (extlinux.conf + boot.scr) & RV2 SD recipe
+├── base-files/                  # 02_network (R2S 4-port provisional LAN; RV2 eth0/eth1),
+│                                #   inittab, RV2-guarded uci-defaults, RV2 brcm/ firmware
 └── patches-6.18/
-    ├── 0001-…-backport-k1-board-enablement…      # board DTS (see below)
-    ├── 0002-mmc-sdhci-of-k1-enable-pad-clock…    # the SD boot fix (see below)
-    ├── 0003-…-sd-high-speed-only                 # constrain SD to high-speed
-    ├── 0004-…-enable-ap6256-sdio-wifi            # Wi-Fi DTS node (see below)
-    ├── 0005-…-fix-unaligned-HOST_CONTROL2-access # SDIO panic fix (see below)
-    └── 0006-rtc-spacemit-p1-enable-…-32KOUT      # PMIC 32KOUT / Wi-Fi LPO (see below)
+    ├── 0001-…-backport-k1-board-enablement…           # K1 SoC/pinctrl/board DTS backport (6.18.71)
+    ├── 0002-mmc-sdhci-of-k1-enable-pad-clock…         # SD pad-clock fix (upstream f87b273e4b6d)
+    ├── 0003-…-orangepi-rv2-sd-high-speed-only         # RV2 microSD 3.3 V high-speed constraint
+    ├── 0004-…-orangepi-rv2-enable-ap6256-sdio-wifi    # RV2 AP6256 SDIO Wi-Fi DTS node
+    ├── 0005-…-fix-unaligned-HOST_CONTROL2-access      # sdhci-of-k1 16-bit HOST_CONTROL2 fix
+    ├── 0006-rtc-spacemit-p1-enable-…-32KOUT           # PMIC RTC crystal + 32KOUT enable
+    ├── 0007-riscv-dts-spacemit-add-orangepi-r2s-board # Full upstream Orange Pi R2S DTS
+    ├── 0008-phy-spacemit-add-k1-pcie-combo-and-usb2-phy-drivers # K1 PCIe/combo & USB2 PHY backports
+    └── 0009-pci-spacemit-add-k1-pcie-host-controller-driver     # K1 DesignWare PCIe host backport
 ```
 
-### Patches
+### R2S-focused patches (`0007`–`0009`)
 
-- **0001 — board device-tree backport.** OpenWrt's 6.18 ships only a minimal K1 DTS (RV2 = UART+LED).
-  This replaces the K1 DTS trio (`k1.dtsi`, `k1-pinctrl.dtsi`, `k1-orangepi-rv2.dts`) with the
-  mainline-**master** versions, wiring dual-GbE EMAC, microSD, USB, PCIe and the PMIC. The
-  clock/reset dt-bindings header is byte-identical between 6.18 and master, and all three K1 boards
-  compile clean against the 6.18 headers.
+- **0007 — Orange Pi R2S full board DTS.** Updates Linux `6.18.71`'s minimal `k1-orangepi-r2s.dts`
+  to the full upstream board description (by Michael Opdenacker): I²C2 AT24 EEPROM + ONIE TLV MAC
+  addresses, I²C8 P1 PMIC + regulators, CPU supply references, `motorcomm,auto-sleep-disabled`,
+  `pcie1`/`pcie2` + PHYs, `combo_phy`, and `usb_dwc3` + `vcc5v0_usb` (GPIO 126). Omits
+  `k1-opp.dtsi` (not in the 6.18 backport).
+- **0008 — SpacemiT K1 PCIe/combo and USB2 PHY drivers.** Backports upstream
+  `drivers/phy/spacemit/phy-k1-pcie.c` (Alex Elder, `75fb1a33f9ac` — handles both
+  `spacemit,k1-combo-phy` and `spacemit,k1-pcie-phy`) and `drivers/phy/spacemit/phy-k1-usb2.c`
+  (Ze Huang `fe4bc1a08638`, plus `f0cf0a882a02` and Felix Gu's `clk_disable` fix `a4058c09dd6e`).
+- **0009 — SpacemiT K1 PCIe host controller driver.** Backports upstream
+  `drivers/pci/controller/dwc/pcie-spacemit-k1.c` (Alex Elder, including PCI IDs `888b1934642b`,
+  Encrow Thorne's PERST# RC fix `da2d91bea944`, and Frédéric Mahé's post-link-up speed-change fix
+  `d44ddd3ff8ce`) so both PCIe Gen2 x1 root complexes and the dual RTL8125B 2.5GbE NICs enumerate on
+  Linux `6.18.71`.
 
-- **0002 — `sdhci-of-k1` pad-clock enable** *(backport of upstream `f87b273e4b6d`, 2026-05-11).*
-  **This is the fix that makes the microSD work under Linux.** The 6.18 driver never enables the SD
-  **pad clock**, so the card receives no clock and card-init times out *silently* (`mmc1: Failed to
-  initialize …` with no CRC/-110/voltage error). U-Boot reads the same card fine, which makes it a
-  confusing failure. Full debugging story: **[docs/openwrt-sd-mmc-fix.md](docs/openwrt-sd-mmc-fix.md).**
-
-- **0003 — microSD high-speed only.** We backport 0002 but not the K1 UHS voltage-switch/tuning
-  commits (`00a97fc57c09`, `e9cb83c10071`), so requesting UHS risks a failed 1.8 V switch during
-  init. This drops `sd-uhs-*` and adds `no-1-8-v` for reliable 3.3 V high-speed operation. Remove it
-  once those two commits are backported.
-
-- **0004 — AP6256 SDIO Wi-Fi device tree.** Adds the K1 `SDH1` host node (@ `0xd4280800`, IRQ 100),
-  the `mmc2` pin group (GPIO_15..20), and the `&sdhci1` board node with power sequencing (WL_REG_ON =
-  GPIO 67) and the `brcmfmac` child. Key finding: `vmmc-supply = <&pcie_vcc3v3>` — **EXT_PWR_EN
-  (GPIO 116)** gates the shared EXT_3V3 buck feeding the module's VBAT, so the MMC core must power it
-  before card init or the module is mute. Firmware/NVRAM ship in `base-files/lib/firmware/brcm/`.
-
-- **0005 — `sdhci-of-k1`: fix fatal unaligned HOST_CONTROL2 access** *(upstream-worthy).* The K1
-  driver does a **32-bit** RMW of the **16-bit** `SDHCI_HOST_CONTROL2` (offset `0x3E`) → misaligned
-  device load → **RISC-V access fault → kernel panic** in IRQ context. It's guarded by
-  `!MMC_CAP2_NO_SDIO`, and every upstream K1 board marks its slots `no-sdio`, so **our Wi-Fi slot is
-  the first to hit it** (100 % reproducible panic before, clean after). Fix: use `sdhci_readw/writew`.
-
-- **0006 — PMIC RTC: enable the 32 kHz crystal and 32KOUT.** The SPM8821 `RTC_CTRL` powers up
-  `0x00`; mainline only toggles `RTC_EN`, so the PMIC **32KOUT** pin stays dead — and it's the
-  board's only 32.768 kHz source, feeding the AP6256 **LPO**. Without it brcmfmac fails with `clock
-  enable timeout`. Fix enables `crystal_en|out_32k_en|rtc_en|rtc_clk_sel` at probe (also fixes the RTC).
-
-Full Wi-Fi story, with the schematic power-rail reasoning and the panic trace:
-**[docs/wifi-ap6256.md](docs/wifi-ap6256.md).**
-
----
-
-## Contributing
-
-PRs to **this repo** are welcome — additional hardware bring-up (USB, PCIe, UHS SD), config
-cleanups, docs, and testing on real boards. See **[CONTRIBUTING.md](CONTRIBUTING.md)** for the
-full build/PR flow and how to report hardware-test results. Useful conventions:
-
-- Keep the target buildable against OpenWrt `main` and match OpenWrt's style for target files.
-- Kernel patches under `patches-6.18/` should be minimal and, where possible, **backports of merged
-  mainline commits** (cite the upstream hash in the patch header, as 0002 does).
-- Test on hardware over the serial console (`115200`); include the relevant boot-log lines in your PR.
-- Upstreaming changes to OpenWrt or the Linux kernel is coordinated by the maintainer — open an issue
-  first.
-
-Related sibling project (separate repo): a FreeBSD/OPNsense port of the same board, which is where
-much of the K1 hardware reverse-engineering (register maps, clock tree, board quirks) originated.
+For the inherited RV2-specific patches (`0001`–`0006`), see
+[docs/openwrt-sd-mmc-fix.md](docs/openwrt-sd-mmc-fix.md) and
+[docs/wifi-ap6256.md](docs/wifi-ap6256.md).
 
 ---
 
 ## Credits & license
 
-Maintainer: **Daniel Shue** (`dgshue`). Upstream K1 enablement is the work of the SpacemiT / Ky
-engineers and the mainline RISC-V community (device tree by Yangyu Chen & Hendrik Hamerlinck; the
-`sdhci-of-k1` clock fix by Iker Pedrosa / Yixun Lan).
+- **Orange Pi R2S fork & port:** Chris White (`cwhite-toba`).
+- **Upstream OpenWrt SpacemiT K1 target & RV2 port:** Daniel Shue (`dgshue`).
+- **Mainline Linux K1 enablement:** Michael Opdenacker (R2S DTS), Alex Elder (K1 PCIe host &
+  PCIe/combo PHY), Ze Huang (K1 USB2 PHY), Yangyu Chen & Hendrik Hamerlinck (K1/RV2 DTS), Iker
+  Pedrosa & Yixun Lan (`sdhci-of-k1` / SpacemiT K1).
 
 Target files and patches are licensed **GPL-2.0-only** (see [LICENSE](LICENSE)), matching OpenWrt
-and the Linux kernel they derive from. Backported patches retain their upstream authorship and
-license.
+and the Linux kernel they derive from. Backported patches retain their upstream authorship, source
+links, and license.

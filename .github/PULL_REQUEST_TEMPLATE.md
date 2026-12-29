@@ -19,7 +19,7 @@ backport of a merged mainline commit (cite the hash) or new work.
 - [ ] Flashed and booted on real hardware
 - [ ] Ran under load / soak-tested
 
-**Board revision tested on:** <!-- Orange Pi RV2 rev, or "build-only / N/A" -->
+**Board revision tested on:** <!-- Orange Pi R2S / RV2 rev, or "build-only / N/A" -->
 
 **Image build tested:** <!-- target/profile, kernel version, git commit -->
 
