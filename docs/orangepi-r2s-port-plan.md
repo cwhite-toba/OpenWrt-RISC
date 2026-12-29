@@ -73,6 +73,25 @@ Reference:
 - https://lkml.iu.edu/2511.1/01462.html
 - https://lists.infradead.org/pipermail/linux-riscv/2025-November/080646.html
 
+## Initial implementation staged on the working fork
+
+Commit `0490f0355e45740e8d9ad896412b95521bda47ae` adds
+`patches-6.18/0007-riscv-dts-spacemit-add-orangepi-r2s-board.patch`.
+It adds the upstream R2S board DTS and registers its DTB in the kernel
+SpacemiT DTS Makefile. The upstream `k1-opp.dtsi` include is omitted because
+that file is not part of the current 6.18 backport.
+
+This is a source-only, unvalidated first increment. It deliberately does not
+add an OpenWrt image profile or change the RV2 boot script. The R2S boot
+medium, rootfs placement, and recovery method must be resolved before adding
+an image profile that could be mistaken for bootable.
+
+The upstream Linux DTS uses the compatible string
+`xunlong,orangepi-r2s`, while the captured vendor live tree reports
+`spacemit,orangepi-r2s`. Keep the upstream board compatible for the
+upstream-derived DTS and validate the live/vendor distinction before final
+device matching is decided.
+
 ## Implementation sequence
 
 1. **DTS compatibility audit**
