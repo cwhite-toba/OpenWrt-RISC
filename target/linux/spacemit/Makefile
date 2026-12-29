@@ -7,7 +7,7 @@ include $(TOPDIR)/rules.mk
 ARCH:=riscv64
 BOARD:=spacemit
 BOARDNAME:=SpacemiT RISC-V SoCs (K1)
-FEATURES:=ext4 squashfs fpu
+FEATURES:=ext4 squashfs fpu pcie
 KERNELNAME:=Image dtbs
 SUBTARGETS:=generic
 
