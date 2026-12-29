@@ -1,4 +1,6 @@
 #!/bin/sh
+. /lib/functions.sh
+[ "$(board_name)" = "xunlong,orangepi-rv2" ] || exit 0
 uci -q batch <<UCI
 set network.lan.proto=static
 set network.lan.ipaddr=192.168.1.250

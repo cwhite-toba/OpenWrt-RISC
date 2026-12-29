@@ -1,4 +1,6 @@
 #!/bin/sh
+. /lib/functions.sh
+[ "$(board_name)" = "xunlong,orangepi-rv2" ] || exit 0
 # Wireless bridge: relayd pseudo-bridge between the wired LAN and the WiFi
 # uplink (wwan). Wired clients get DHCP from the main router through the
 # WiFi. LAN must have NO gateway (wwan owns the default route).

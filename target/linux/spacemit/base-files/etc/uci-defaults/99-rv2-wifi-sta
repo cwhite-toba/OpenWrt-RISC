@@ -1,4 +1,6 @@
 #!/bin/sh
+. /lib/functions.sh
+[ "$(board_name)" = "xunlong,orangepi-rv2" ] || exit 0
 # Join the home WiFi as a station; uplink exposed as "wwan" (dhcp).
 # If the radio has not probed yet, exit 1 so uci-defaults retries next boot.
 n=0

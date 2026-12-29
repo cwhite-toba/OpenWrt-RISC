@@ -28,12 +28,34 @@ define Build/spacemit-sdcard
 		$(CONFIG_TARGET_ROOTFS_PARTSIZE)
 endef
 
+define Build/boot-scr-r2s
+	rm -f $@-boot.scr
+	mkimage -A riscv -O linux -T script -C none -a 0 -e 0 \
+		-n "OpenWrt K1 R2S boot" -d boot-r2s.scr.txt $@-boot.scr
+endef
+
+define Build/spacemit-r2s-emmc
+	rm -f $@.boot
+	mkfs.fat $@.boot -C $(FAT32_BLOCKS)
+	mmd -i $@.boot ::extlinux ::dtb ::dtb/spacemit
+	mcopy -i $@.boot extlinux-r2s.conf ::extlinux/extlinux.conf
+	mcopy -i $@.boot $@-boot.scr ::boot.scr
+	mcopy -i $@.boot $(DTS_DIR)/$(DEVICE_DTS).dtb ::dtb/spacemit/k1-orangepi-r2s.dtb
+	mcopy -i $@.boot $(IMAGE_KERNEL) ::Image
+	./gen_spacemit_emmc_img.sh \
+		$@ \
+		$@.boot \
+		$(IMAGE_ROOTFS) \
+		$(CONFIG_SPACEMIT_SD_BOOT_PARTSIZE) \
+		$(CONFIG_TARGET_ROOTFS_PARTSIZE)
+endef
+
 define Device/Default
   PROFILES := Default
   KERNEL_NAME := Image
   KERNEL := kernel-bin
   IMAGES := sdcard.img.gz
-  IMAGE/sdcard.img.gz := boot-scr | spacemit-sdcard | append-metadata | gzip
+  IMAGE/sdcard.img.gz := boot-scr | spacemit-sdcard | append-metadata | libdeflate-gzip
 endef
 
 define Device/xunlong_orangepi-rv2
@@ -45,5 +67,16 @@ define Device/xunlong_orangepi-rv2
   SUPPORTED_DEVICES += xunlong,orangepi-rv2
 endef
 TARGET_DEVICES += xunlong_orangepi-rv2
+
+define Device/xunlong_orangepi-r2s
+  DEVICE_VENDOR := Orange Pi
+  DEVICE_MODEL := R2S
+  DEVICE_DTS := spacemit/k1-orangepi-r2s
+  DEVICE_PACKAGES := kmod-r8169
+  IMAGES := emmc.img.gz
+  IMAGE/emmc.img.gz := boot-scr-r2s | spacemit-r2s-emmc | append-metadata | libdeflate-gzip
+  SUPPORTED_DEVICES := xunlong,orangepi-r2s
+endef
+TARGET_DEVICES += xunlong_orangepi-r2s
 
 $(eval $(call BuildImage))

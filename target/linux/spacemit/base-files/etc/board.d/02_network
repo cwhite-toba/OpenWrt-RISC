@@ -11,6 +11,12 @@
 board_config_update
 
 case "$(board_name)" in
+xunlong,orangepi-r2s)
+	# Provisional all-LAN bridge across both native 1GbE EMACs (eth0/eth1)
+	# and both PCIe RTL8125B 2.5GbE NICs (eth2/eth3) until physical port
+	# ordering is mapped on hardware.
+	ucidef_set_interface_lan "eth0 eth1 eth2 eth3"
+	;;
 xunlong,orangepi-rv2)
 	ucidef_set_interface_lan "eth0"
 	ucidef_set_interface_wan "eth1"
